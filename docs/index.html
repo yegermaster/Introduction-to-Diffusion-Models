@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffusion, step by step · Itamar Yeger</title>
+<meta name="description" content="Drag a slider and watch a photo dissolve into noise and come back: an interactive explainer of how diffusion models work.">
+<style>
+  :root{--bg:#0e1116;--card:#161b22;--line:#2a313c;--ink:#e8edf3;--mute:#9aa7b5;--acc:#f2a65a;--acc2:#6cb6ff}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:980px;margin:0 auto;padding:40px 20px 60px}
+  .tag{display:inline-block;font-size:13px;color:var(--acc);border:1px solid var(--acc);border-radius:99px;padding:2px 10px;letter-spacing:.02em}
+  h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:14px 0 8px}
+  .lead{color:var(--mute);font-size:18px;max-width:640px;margin:0 0 28px}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  @media (max-width:760px){.stage{grid-template-columns:1fr}}
+  .pics{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  figure{margin:0}
+  canvas{width:100%;aspect-ratio:1;border-radius:10px;display:block;background:#000;image-rendering:auto}
+  figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+  .side h2{font-size:15px;margin:0 0 2px;color:var(--mute);font-weight:500}
+  .big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .big small{font-size:16px;color:var(--mute);font-weight:400}
+  .bar{height:10px;border-radius:99px;background:#222a35;overflow:hidden;margin:6px 0 14px;display:flex}
+  .bar i{display:block;height:100%}
+  .legend{display:flex;gap:14px;font-size:13px;color:var(--mute)}
+  .legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  input[type=range]{width:100%;accent-color:var(--acc);margin:18px 0 6px;height:28px}
+  .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+  .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  button{font:inherit;font-size:15px;border-radius:10px;border:1px solid var(--line);background:#1f2630;color:var(--ink);padding:9px 14px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#1a1206;font-weight:600}
+  .say{margin-top:16px;font-size:15px;min-height:72px;color:var(--ink)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:34px 0}
+  @media (max-width:760px){.steps{grid-template-columns:1fr}}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .step .n{color:var(--acc);font-weight:700;font-size:13px}
+  .step h3{margin:4px 0 6px;font-size:17px}
+  .step p{margin:0;color:var(--mute);font-size:15px}
+  .why{display:grid;grid-template-columns:120px 1fr;gap:18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .why img{width:120px;border-radius:10px}
+  @media (max-width:560px){.why{grid-template-columns:1fr}}
+  .why p{margin:0;color:var(--mute)}
+  .why b{color:var(--ink)}
+  footer{margin-top:34px;color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  a{color:var(--acc2)}
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">Interactive · project started May 2024</span>
+  <h1>How an AI image model “draws”: by learning to undo noise</h1>
+  <p class="lead">Drag the slider. A diffusion model is trained on exactly this: a photo slowly dissolving into static. Then it learns to run the film backwards.</p>
+
+  <section class="stage" aria-label="Interactive demo">
+    <div>
+      <div class="pics">
+        <figure><canvas id="pixel" width="384" height="384" aria-label="Photo with noise added"></canvas><figcaption>What the model sees: the photo plus noise</figcaption></figure>
+        <figure><canvas id="latent" width="384" height="384" aria-label="The noise that was added"></canvas><figcaption>What it must learn to guess: the noise alone</figcaption></figure>
+      </div>
+      <input id="t" type="range" min="0" max="1000" value="0" step="1" aria-label="Diffusion step">
+      <div class="ticks"><span>step 0 · the photo</span><span>step 500</span><span>step 1000 · pure noise</span></div>
+    </div>
+    <div class="side">
+      <h2>Step</h2>
+      <div class="big"><span id="tv">0</span> <small>/ 1000</small></div>
+      <h2 style="margin-top:14px">What is left in the picture</h2>
+      <div class="bar"><i id="sig" style="background:var(--acc2)"></i><i id="noi" style="background:#566273"></i></div>
+      <div class="legend"><span><b style="background:var(--acc2)"></b><span id="sv">100</span>% photo</span><span><b style="background:#566273"></b><span id="nv">0</span>% noise</span></div>
+      <div class="btns">
+        <button class="primary" id="fwd">▶ Add noise</button>
+        <button id="rev">◀ Remove noise</button>
+        <button id="new" title="Draw a different random noise">New noise</button>
+      </div>
+      <p class="say" id="say"></p>
+    </div>
+  </section>
+
+  <section class="steps">
+    <div class="step"><div class="n">1 · FORWARD</div><h3>Break it on purpose</h3><p>Add a little random noise, 1,000 times, until nothing is left. Easy, no learning needed.</p></div>
+    <div class="step"><div class="n">2 · TRAIN</div><h3>Learn to guess the noise</h3><p>A neural network (a U-Net) sees a noisy photo and the step number, and guesses which noise was added.</p></div>
+    <div class="step"><div class="n">3 · REVERSE</div><h3>Run it backwards</h3><p>Start from pure static and subtract the guess, step after step. A brand-new image appears.</p></div>
+  </section>
+
+  <section class="why">
+    <img src="dalle.jpg" alt="An AI-generated image">
+    <p><b>Why I built this.</b> For my cognitive-science seminar I studied how researchers used this exact model to rebuild the pictures people were looking at from their brain scans (Takagi &amp; Nishimoto, 2023). I wrote the pieces myself, in Python, to understand them, and turned them into this page so anyone can see the idea in ten seconds.</p>
+  </section>
+
+  <footer>
+    <span>Itamar Yeger · M.A. student in Human-Computer Interaction, Reichman University</span>
+    <a href="https://github.com/yegermaster/Introduction-to-Diffusion-Models">See the code on GitHub ↗</a>
+  </footer>
+</main>
+<script>
+(() => {
+  const T = 1000, s = 0.008;
+  const f = t => Math.cos(((t / T) + s) / (1 + s) * Math.PI / 2) ** 2;
+  const alphaBar = t => Math.min(1, Math.max(0, f(t) / f(0)));
+
+  const px = document.getElementById('pixel'), la = document.getElementById('latent');
+  const pctx = px.getContext('2d'), lctx = la.getContext('2d');
+  const slider = document.getElementById('t');
+  let x0p, epsP, timer = null;
+
+  function gauss(n) {
+    const a = new Float32Array(n);
+    for (let i = 0; i < n; i += 2) {
+      const u = 1 - Math.random(), v = Math.random();
+      const r = Math.sqrt(-2 * Math.log(u));
+      a[i] = r * Math.cos(2 * Math.PI * v);
+      if (i + 1 < n) a[i + 1] = r * Math.sin(2 * Math.PI * v);
+    }
+    return a;
+  }
+  function toSigned(data) {
+    const out = new Float32Array(data.length);
+    for (let i = 0; i < data.length; i++) out[i] = data[i] / 127.5 - 1;
+    return out;
+  }
+  function render(ctx, w, x0, eps, a) {
+    const img = ctx.createImageData(w, w), d = img.data, sa = Math.sqrt(a), sn = Math.sqrt(1 - a);
+    for (let i = 0; i < d.length; i++) {
+      if ((i & 3) === 3) { d[i] = 255; continue; }
+      const v = sa * x0[i] + sn * eps[i];
+      d[i] = (Math.max(-1, Math.min(1, v)) + 1) * 127.5;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  function renderNoise(ctx, w, eps, a) {
+    const img = ctx.createImageData(w, w), d = img.data, sn = Math.sqrt(1 - a);
+    for (let i = 0; i < d.length; i++) {
+      if ((i & 3) === 3) { d[i] = 255; continue; }
+      d[i] = (Math.max(-1, Math.min(1, sn * eps[i])) + 1) * 127.5;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const lines = [
+    [0, 'The original photo. Every one of its numbers is still exact.'],
+    [150, 'Barely touched. You would hardly notice, but the model already has a job: spot the grain.'],
+    [400, 'Grainy, but still an elephant. Most of the photo’s signal is still there.'],
+    [650, 'Now the shape is fading. On the right, the noise has taken over almost the whole frame.'],
+    [850, 'Almost all static. Only a faint ghost of the elephant is left.'],
+    [990, 'Pure noise. This is where an image generator starts, and works its way back.']
+  ];
+  function update() {
+    const t = +slider.value, a = alphaBar(t);
+    render(pctx, 384, x0p, epsP, a);
+    renderNoise(lctx, 384, epsP, a);
+    const sig = Math.round(Math.sqrt(a) / (Math.sqrt(a) + Math.sqrt(1 - a)) * 100);
+    document.getElementById('tv').textContent = t;
+    document.getElementById('sv').textContent = sig;
+    document.getElementById('nv').textContent = 100 - sig;
+    document.getElementById('sig').style.width = sig + '%';
+    document.getElementById('noi').style.width = (100 - sig) + '%';
+    let msg = lines[0][1];
+    for (const [k, m] of lines) if (t >= k) msg = m;
+    document.getElementById('say').textContent = msg;
+  }
+  function play(dir) {
+    clearInterval(timer);
+    timer = setInterval(() => {
+      const v = +slider.value + dir * 8;
+      slider.value = Math.max(0, Math.min(T, v));
+      update();
+      if (v <= 0 || v >= T) clearInterval(timer);
+    }, 16);
+  }
+  function newNoise() { epsP = gauss(384 * 384 * 4); }
+
+  const img = new Image();
+  img.onload = () => {
+    pctx.drawImage(img, 0, 0, 384, 384);
+    x0p = toSigned(pctx.getImageData(0, 0, 384, 384).data);
+    newNoise(); update();
+  };
+  img.src = 'elephant.jpg';
+
+  slider.addEventListener('input', () => { clearInterval(timer); update(); });
+  document.getElementById('fwd').addEventListener('click', () => play(1));
+  document.getElementById('rev').addEventListener('click', () => play(-1));
+  document.getElementById('new').addEventListener('click', () => { newNoise(); update(); });
+})();
+</script>
+</body>
+</html>

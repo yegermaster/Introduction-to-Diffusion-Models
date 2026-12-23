@@ -1,26 +1,32 @@
 # Introduction to Diffusion Models
-### From noise to images, and from brain activity to what we see
+### How AI image generators work, explained by building one piece by piece
 
-**A hands-on explainer of how diffusion models (the engine behind DALL·E and Stable Diffusion) work, written as part of my cognitive-science seminar on reconstructing what people see from their brain activity.**
-
-<p>
-  <img src="img/dall-e1.png" alt="AI-generated example 1" width="150"/>
-  <img src="img/dall-e2.png" alt="AI-generated example 2" width="150"/>
+<p align="center">
+  <a href="https://yegermaster.github.io/Introduction-to-Diffusion-Models/"><img src="docs/forward.gif" alt="A photo dissolving into noise and back" width="260"/></a>
 </p>
 
-## About this project
+<p align="center">
+  <a href="https://yegermaster.github.io/Introduction-to-Diffusion-Models/"><img src="https://img.shields.io/badge/%E2%96%B6%20Try%20it%20live-drag%20the%20slider-f2a65a?style=for-the-badge" alt="Try it live"/></a>
+</p>
 
-This repository accompanies my seminar paper *"Brain Imaging and Computational Models: Visual Information Reconstruction in Neural Networks"* (Computational Models in Cognitive Science, The Open University of Israel, 2024). The paper reviews how **Latent Diffusion Models** were used by Takagi & Nishimoto (2023) to reconstruct high-resolution images from fMRI recordings of people looking at photos.
-
-Here I break the model down into small, runnable pieces so the idea is easy to follow:
-
-| Part | What you will find |
+| | |
 |---|---|
-| **Forward process** | Adding Gaussian noise to an image step by step, in pixel space and in a compressed latent space. |
-| **Reverse process** | How a neural network learns to remove that noise again. |
-| **U-Net** | A from-scratch TensorFlow U-Net, the network at the heart of the reverse process, with its architecture mapped layer by layer. |
+| **When** | Started May 2024 · seminar paper submitted November 2024 · U-Net added January 2025 |
+| **Where** | Seminar in Computational Models in Cognitive Science, The Open University of Israel |
+| **Question** | How did researchers rebuild the pictures people were looking at from their brain scans? (Takagi &amp; Nishimoto, 2023) |
+| **What I made** | The model's building blocks written from scratch in Python, plus an [interactive page](https://yegermaster.github.io/Introduction-to-Diffusion-Models/) that shows the idea in ten seconds |
+| **Stack** | Python · NumPy · TensorFlow / Keras · Matplotlib · HTML canvas |
 
-**Stack:** Python · NumPy · TensorFlow / Keras · Matplotlib · Pillow
+## The idea in three steps
+
+| 1 · Forward | 2 · Train | 3 · Reverse |
+|---|---|---|
+| Add a little noise, 1,000 times, until the photo is pure static. | A neural network (a U-Net) learns to guess which noise was added at each step. | Start from static and subtract the guess, step after step. A new image appears. |
+
+[![The interactive page](docs/preview.jpg)](https://yegermaster.github.io/Introduction-to-Diffusion-Models/)
+
+<details>
+<summary><b>The full technical walk-through</b> (forward process, latent space, U-Net)</summary>
 
 ## How diffusion works, in one picture
 A diffusion model works like a sophisticated mathematical game of 'telephone'. It uses a stochastic process, where each state is solely dependent on the previous one, forming a Markov chain. In this model, information transitions from one distribution to another, akin to processes seen in non-equilibrium thermodynamics. This is similar to how ink disperses in water, starting from a localized concentration and gradually diffusing to form a more uniform distribution.
@@ -128,6 +134,8 @@ python forward_process.py
 ## Reference
 
 Takagi, Y., & Nishimoto, S. (2023). *High-resolution image reconstruction with latent diffusion models from human brain activity.* CVPR 2023.
+
+</details>
 
 ---
 
